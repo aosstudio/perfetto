@@ -27,6 +27,7 @@ case "$host" in
                     libgcc-s1:"$ARCH" libgcc-14-dev:"$ARCH" libstdc++6:"$ARCH" libstdc++-14-dev:"$ARCH"
                 for file in *.deb; do dpkg-deb -x "$file" /target; done
                 ln -s usr/lib /target/lib
+                if [ "$ARCH" = amd64 ]; then ln -s usr/lib64 /target/lib64; fi
             '
         else
             docker run --rm -v "$PWD/out/apks:/packages" -e ARCH="$arch" \

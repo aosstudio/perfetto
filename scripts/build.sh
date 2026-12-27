@@ -24,13 +24,15 @@ if [[ $host == aarch64-windows ]]; then
 fi
 if [[ $config == linux ]]; then
     export CC=clang CXX=clang++
+    gcc_target=$host
     if [[ $host == *-musl ]]; then
         : "${SYSROOT:?Supply the Alpine target sysroot with musl-fts-dev}"
+        gcc_target=${host%%-*}-alpine-linux-musl
         args+=("--linkopt=-Wl,-Bstatic,-lfts,-Bdynamic")
     fi
     if [[ -n ${SYSROOT:-} ]]; then
-        gcc=("$SYSROOT"/usr/lib/gcc/*/*/libgcc.a)
-        if [[ ${#gcc[@]} != 1 || ! -f ${gcc[0]} ]]; then
+        gcc=("$SYSROOT/usr/lib/gcc/$gcc_target"/*)
+        if [[ ${#gcc[@]} != 1 || ! -f ${gcc[0]}/libgcc.a ]]; then
             echo "Expected one GCC installation in $SYSROOT" >&2
             exit 2
         fi
@@ -40,7 +42,7 @@ if [[ $config == linux ]]; then
         if [[ $host == aarch64-* && $(uname -m) == x86_64 ]]; then
             args+=(--platforms=//daemon:linux_arm64 --extra_toolchains=//daemon:cross_arm64)
         fi
-        for opt in "--target=$host" "--sysroot=$SYSROOT" "--gcc-install-dir=${gcc[0]%/*}"; do
+        for opt in "--target=$host" "--sysroot=$SYSROOT" "--gcc-install-dir=${gcc[0]}"; do
             args+=("--copt=$opt" "--linkopt=$opt")
         done
         args+=("--linkopt=-fuse-ld=$(command -v ld.lld)" "--linkopt=-Wl,--build-id=sha1")
