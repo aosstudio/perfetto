@@ -1,0 +1,19 @@
+{
+  "perfetto": {
+    "version": "58.2",
+    "sha256": "ad566546d5c461135a41962e95b680f374e438cf2d9936867608b84132ec610a"
+  },
+  "daemon": {
+    "revision": "602d2ddc2b0098f62a657af26b90b0ac1034a6f6",
+    "macos_patch_sha256": "8f22992cd11bb4c0fa9b4a6e60aecdf08fcc0383db2f3211fad25d9225409b77",
+    "sources_sha256": "c9d8bdf131d664d03737bf95c940a66433b1fc392bab0e4547d3f28a70380f2e"
+  },
+  "musl_fts": {
+    "version": "1.2.7",
+    "sha256": "49ae567a96dbab22823d045ffebe0d6b14b9b799925e9ca9274d47d26ff482a6"
+  },
+  "llvm_license": {
+    "url": "https://raw.githubusercontent.com/llvm/llvm-project/3b4c59c156919902c785ce3cbae0eee2ee53064d/llvm/LICENSE.TXT",
+    "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+  }
+}

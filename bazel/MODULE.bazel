@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+module(name = "perfetto")
+
+bazel_dep(name = "abseil-cpp", version = "20250814.1", repo_name = "com_google_absl")
+# Register the Apple toolchain before rules_cc so Xcode 27 can track SDKSettings.json.
+# https://github.com/bazelbuild/rules_rust/pull/4519
+bazel_dep(name = "apple_support", version = "2.5.2")
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "grpc", version = "1.83.0")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "protobuf", version = "35.1", repo_name = "com_google_protobuf")
+bazel_dep(name = "re2", version = "2025-11-05.bcr.1")
+bazel_dep(name = "rules_android", version = "0.7.3")
+bazel_dep(name = "rules_cc", version = "0.2.19")
+bazel_dep(name = "rules_java", version = "9.8.0")
+bazel_dep(name = "rules_shell", version = "0.6.1")
+bazel_dep(name = "rules_python", version = "2.3.2")
+bazel_dep(name = "zlib", version = "1.3.1.bcr.5", repo_name = "perfetto_dep_zlib")
+bazel_dep(name = "zstd", version = "1.5.7.bcr.1")
+
+single_version_override(module_name = "envoy_api", version = "0.0.0-20260130-84e8436")
+single_version_override(module_name = "rules_apple", version = "4.5.3")
+single_version_override(module_name = "rules_foreign_cc", version = "0.15.1")
+
+cfg = use_extension("//bazel:perfetto_cfg_ext.bzl", "perfetto_cfg_ext")
+use_repo(cfg, "perfetto_cfg")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "perfetto_dep_sqlite",
+    build_file = "//bazel:sqlite.BUILD",
+    sha256 = "9ad6d16cbc1df7cd55c8b55127c82a9bca5e9f287818de6dc87e04e73599d754",
+    strip_prefix = "sqlite-amalgamation-3500300",
+    urls = ["https://storage.googleapis.com/perfetto/sqlite-amalgamation-3500300.zip"],
+)
+
+http_archive(
+    name = "perfetto_dep_sqlite_src",
+    build_file = "//bazel:sqlite.BUILD",
+    # On case-insensitive Windows filesystems VERSION shadows the C++ <version> header.
+    patch_cmds_win = ["Rename-Item VERSION sqlite-version.txt"],
+    sha256 = "119862654b36e252ac5f8add2b3d41ba03f4f387b48eb024956c36ea91012d3f",
+    strip_prefix = "sqlite-src-3500300",
+    urls = ["https://storage.googleapis.com/perfetto/sqlite-src-3500300.zip"],
+)
+
+http_archive(
+    name = "perfetto_dep_llvm_demangle",
+    build_file = "//bazel:llvm_demangle.BUILD",
+    sha256 = "f4a52e7f36edd7cacc844d5ae0e5f60b6f57c5afc40683e99f295886c9ce8ff4",
+    strip_prefix = "llvm-project",
+    urls = ["https://storage.googleapis.com/perfetto/llvm-project-3b4c59c156919902c785ce3cbae0eee2ee53064d.tgz"],
+)
+
+cc_configure = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
+use_repo(cc_configure, "local_config_cc")

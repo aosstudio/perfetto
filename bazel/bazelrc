@@ -1,0 +1,27 @@
+build --incompatible_autoload_externally=+@rules_cc,+py_library,+py_binary,+py_test,+proto_library,+ProtoInfo,+cc_proto_library,+@rules_java,+java_proto_library,+java_lite_proto_library
+build --noincompatible_disable_autoloads_in_main_repo
+build --define=grpc_no_ares=true
+build --compilation_mode=opt
+build --strip=always
+
+# Keep gRPC's checked-in upb headers out of the generated include tree.
+build:linux --spawn_strategy=processwrapper-sandbox
+build:linux --host_copt=-O0
+build:linux --per_file_copt=src/traceconv/utils.cc@-include,cstdint
+build:linux --cxxopt=-std=c++20
+build:linux --host_cxxopt=-std=c++20
+build:linux --conlyopt=-std=gnu17
+build:linux --host_conlyopt=-std=gnu17
+build:linux --host_features=-supports_dynamic_linker
+build:linux --per_file_copt=external/boringssl.*@-Wno-error=incompatible-pointer-types-discards-qualifiers
+build:macos --macos_minimum_os=12.0
+build:macos --cxxopt=-std=c++20
+build:macos --host_cxxopt=-std=c++20
+# gRPC's xDS sources include transitive upb headers outside their Clang module.
+build:macos --features=-layering_check
+build:windows --host_platform=//daemon:windows_clang
+build:windows --extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl,@local_config_cc//:cc-toolchain-arm64_windows-clang-cl
+build:windows --cxxopt=/std:c++20
+build:windows --host_cxxopt=/std:c++20
+build:windows --features=static_link_msvcrt
+build:windows --linkopt=/Brepro
