@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+genrule(
+    name = "service",
+    srcs = glob(["proto/*.proto"]),
+    outs = [
+        "proto/memory_data.pb.cc",
+        "proto/memory_data.pb.h",
+        "proto/trace_processor_service.pb.cc",
+        "proto/trace_processor_service.pb.h",
+        "proto/trace_processor_service.grpc.pb.cc",
+        "proto/trace_processor_service.grpc.pb.h",
+    ],
+    cmd = """
+      protoc=$(location @com_google_protobuf//:protoc)
+      $$protoc -Idaemon/proto --cpp_out=$(RULEDIR)/proto $(SRCS) &&
+      $$protoc -Idaemon/proto --grpc_out=$(RULEDIR)/proto --plugin=protoc-gen-grpc=$(location @grpc//src/compiler:grpc_cpp_plugin) daemon/proto/trace_processor_service.proto
+    """,
+    tools = ["@com_google_protobuf//:protoc", "@grpc//src/compiler:grpc_cpp_plugin"],
+)
+
+cc_binary(
+    name = "trace_processor_daemon",
+    srcs = glob(["**/*.cc", "**/*.h"], exclude = ["**/*_test.cc"]) + [":service"],
+    includes = ["."],
+    deps = [
+        "//:libpprofbuilder",
+        "//:trace_processor",
+        "@com_google_absl//absl/flags:flag",
+        "@com_google_absl//absl/flags:parse",
+        "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/time",
+        "@com_google_protobuf//:protobuf",
+        "@grpc//:grpc++",
+    ],
+)
+
+# Clang is the local compiler. Dependencies also select sources and flags by
+# target platform independently of Clang's --target argument.
+platform(
+    name = "windows_clang",
+    parents = ["@platforms//host"],
+    constraint_values = ["@rules_cc//cc/private/toolchain:clang-cl"],
+)
+
+platform(
+    name = "linux_arm64",
+    constraint_values = ["@platforms//os:linux", "@platforms//cpu:aarch64"],
+)
+
+toolchain(
+    name = "cross_arm64",
+    exec_compatible_with = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    target_compatible_with = ["@platforms//os:linux", "@platforms//cpu:aarch64"],
+    toolchain = "@local_config_cc//:cc-compiler-k8",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+)

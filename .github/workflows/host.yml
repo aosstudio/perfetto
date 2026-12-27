@@ -1,0 +1,91 @@
+name: Host package
+
+on:
+  workflow_call:
+    inputs:
+      host:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  HOST: ${{ inputs.host }}
+  PYTHONPATH: build-common/python
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  package:
+    runs-on: >-
+      ${{ inputs.host == 'aarch64-macos' && 'xcode-27' ||
+          inputs.host == 'x86_64-macos' && 'macos-15-intel' ||
+          inputs.host == 'aarch64-windows' && 'windows-11-vs2026-arm' ||
+          inputs.host == 'x86_64-windows' && 'windows-2025-vs2026' ||
+          'ubuntu-26.04' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Prepare the host compiler and Bazel
+        run: bash scripts/ci-tools.sh "$HOST"
+
+      - name: Build and package the Profiler tools
+        run: |
+          python scripts/prepare.py
+          bash scripts/build.sh "$HOST"
+          python scripts/package.py build "$HOST"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: out/aosstudio-perfetto-*-${{ inputs.host }}.tar.gz
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Verify the native tools
+        if: runner.os != 'Linux'
+        run: python scripts/package.py verify "$HOST"
+
+  verify-linux:
+    needs: package
+    if: contains(inputs.host, '-linux-')
+    runs-on: ${{ startsWith(inputs.host, 'aarch64-') && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: aosstudio-perfetto-*-${{ inputs.host }}.tar.gz
+          path: out
+          merge-multiple: true
+
+      - name: Verify on the target architecture and libc
+        run: |
+          case "$HOST" in
+            x86_64-linux-gnu) image=debian@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d ;;
+            aarch64-linux-gnu) image=debian@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b ;;
+            x86_64-linux-musl) image=alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf ;;
+            aarch64-linux-musl) image=alpine@sha256:1829893486be257df5049ab3b7fc95afbd0fc09d89803cbc580bda1ba5386b29 ;;
+          esac
+          docker run --rm -e HOST -e PYTHONPATH -v "$PWD:/work" -w /work "$image" sh -ec '
+            if [ -f /etc/alpine-release ]; then
+              apk add --no-cache binutils llvm python3
+            else
+              apt-get update
+              apt-get install -y --no-install-recommends binutils llvm python3
+            fi
+            python3 scripts/package.py verify "$HOST"
+          '
