@@ -29,13 +29,16 @@ case "$host" in
                 ln -s usr/lib /target/lib
             '
         else
-            docker run --rm -v "$sysroot:/target" -e ARCH="$arch" \
+            docker run --rm -v "$PWD/out/apks:/packages" -e ARCH="$arch" \
                 alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -ec '
-                mkdir -p /target/etc
-                cp -R /etc/apk /target/etc/
-                apk --root /target --arch "$ARCH" --initdb --no-cache --no-scripts add \
-                    g++ linux-headers musl-fts-dev
+                apk fetch --arch "$ARCH" --keys-dir "/usr/share/apk/keys/$ARCH" --no-cache \
+                    --output /packages gcc libgcc libgcc-static libstdc++ libstdc++-dev \
+                    musl musl-dev linux-headers musl-fts-dev
             '
+            sudo mkdir -p "$sysroot"
+            for file in out/apks/*.apk; do
+                sudo tar --warning=no-unknown-keyword --exclude=".*" -xf "$file" -C "$sysroot"
+            done
         fi
         echo "SYSROOT=$sysroot" >> "$GITHUB_ENV"
         ;;

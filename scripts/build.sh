@@ -15,7 +15,7 @@ case "$host" in
 esac
 
 root=$PWD
-args=()
+args=(--config="$config")
 if [[ $host == aarch64-windows ]]; then
     # Use upb's SEH workaround for clang-cl in both protoc and the host tools.
     # https://github.com/llvm/llvm-project/issues/47432
@@ -29,8 +29,8 @@ if [[ $config == linux ]]; then
         args+=("--linkopt=-Wl,-Bstatic,-lfts,-Bdynamic")
     fi
     if [[ -n ${SYSROOT:-} ]]; then
-        gcc=("$SYSROOT"/usr/lib/gcc/*/*)
-        if [[ ${#gcc[@]} != 1 || ! -f ${gcc[0]}/libgcc.a ]]; then
+        gcc=("$SYSROOT"/usr/lib/gcc/*/*/libgcc.a)
+        if [[ ${#gcc[@]} != 1 || ! -f ${gcc[0]} ]]; then
             echo "Expected one GCC installation in $SYSROOT" >&2
             exit 2
         fi
@@ -40,10 +40,10 @@ if [[ $config == linux ]]; then
         if [[ $host == aarch64-* && $(uname -m) == x86_64 ]]; then
             args+=(--platforms=//daemon:linux_arm64 --extra_toolchains=//daemon:cross_arm64)
         fi
-        for opt in "--target=$host" "--sysroot=$SYSROOT" "--gcc-install-dir=${gcc[0]}"; do
+        for opt in "--target=$host" "--sysroot=$SYSROOT" "--gcc-install-dir=${gcc[0]%/*}"; do
             args+=("--copt=$opt" "--linkopt=$opt")
         done
-        args+=(--linkopt=-fuse-ld=lld "--linkopt=-Wl,--build-id=sha1")
+        args+=("--linkopt=-fuse-ld=$(command -v ld.lld)" "--linkopt=-Wl,--build-id=sha1")
     fi
 fi
 mkdir -p out/tmp
@@ -51,5 +51,5 @@ export TMPDIR=$root/out/tmp USE_BAZEL_VERSION=9.3.0
 cd out/work/src
 "${BAZEL:-bazel}" --batch --output_user_root="$root/out/cache" --output_base="$root/out/bazel" \
     --nosystem_rc --nohome_rc --noworkspace_rc --bazelrc="$root/bazel/bazelrc" \
-    build --config="$config" --jobs="${BUILD_JOBS:-4}" "${args[@]}" \
+    build "${args[@]}" --jobs="${BUILD_JOBS:-4}" \
     //:traceconv //daemon:trace_processor_daemon
