@@ -54,11 +54,7 @@ jobs:
 
       - name: Verify the native tools
         if: runner.os != 'Linux'
-        run: |
-          if [[ $RUNNER_OS == macOS ]]; then
-            PATH="$PATH:$(brew --prefix llvm@20)/bin"
-          fi
-          python scripts/package.py verify "$HOST"
+        run: python scripts/package.py verify "$HOST"
 
   verify-linux:
     needs: package

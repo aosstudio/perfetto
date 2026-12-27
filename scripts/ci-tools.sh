@@ -89,4 +89,14 @@ if [[ $host == *-windows ]]; then
     echo "BAZEL_LLVM=$(cygpath -w "$PWD/out/llvm")" >> "$GITHUB_ENV"
     echo "BAZEL_SH=$(cygpath -w /bin/bash.exe)" >> "$GITHUB_ENV"
     cygpath -w "$PWD/out/llvm/bin" >> "$GITHUB_PATH"
+elif [[ $host == *-macos ]]; then
+    # Expose only the verifier. Keep Xcode's clang first on PATH.
+    for tool in "$(brew --prefix)"/opt/llvm*/bin/llvm-symbolizer; do
+        if [[ -x $tool ]]; then
+            ln -s "$tool" out/llvm-symbolizer
+            break
+        fi
+    done
+    out/llvm-symbolizer --version
+    echo "$PWD/out" >> "$GITHUB_PATH"
 fi
